@@ -37,8 +37,16 @@ gcloud iam service-accounts describe "${SA}" --project="${PROJECT_ID}" >/dev/nul
     --project="${PROJECT_ID}" \
     --display-name="Knowledge Studio enrichment"
 
+# roles/dataplex.catalogAdmin carries no content permission at all, so it does
+# not cover Context Sets. Check it yourself:
+#   gcloud iam roles describe roles/dataplex.catalogAdmin \
+#     --format="value(includedPermissions)" | tr ';' '\n' | grep -c content
+# That prints 0. A Project Owner never notices, because Owner covers it. Anyone
+# else fails at the first step that creates a Context Set, which is why
+# contentCreator is granted here and contentEditor to the service account.
 for ROLE in \
   roles/dataplex.catalogAdmin \
+  roles/dataplex.contentCreator \
   roles/dataplex.dataDomainAdmin \
   roles/dataplex.dataProductsAdmin \
   roles/dataplex.dataScanAdmin \
@@ -51,6 +59,7 @@ done
 for ROLE in \
   roles/dataplex.catalogEditor \
   roles/dataplex.catalogViewer \
+  roles/dataplex.contentEditor \
   roles/serviceusage.serviceUsageConsumer \
   roles/bigquery.dataViewer \
   roles/bigquery.jobUser \

@@ -20,14 +20,25 @@ make down      # deletes everything it created
 Cloud Storage buckets holding 7 KB, and the queries the setup runs. A few US
 dollars if you leave it up for a week. `make down` removes all of it.
 
-**It changes IAM on your project.** `make up` grants **your own account** six
+**It changes IAM on your project.** `make up` grants **your own account** seven
 roles so the later steps work:
 
 ```
 roles/dataplex.catalogAdmin        roles/dataplex.dataScanAdmin
-roles/dataplex.dataDomainAdmin     roles/iam.serviceAccountAdmin
-roles/dataplex.dataProductsAdmin   roles/iam.serviceAccountUser
+roles/dataplex.contentCreator      roles/iam.serviceAccountAdmin
+roles/dataplex.dataDomainAdmin     roles/iam.serviceAccountUser
+roles/dataplex.dataProductsAdmin
 ```
+
+`contentCreator` is in that list for a reason worth knowing: `catalogAdmin`
+contains **no** content permission, so it does not cover Context Sets. Check it:
+
+```bash
+gcloud iam roles describe roles/dataplex.catalogAdmin \
+  --format="value(includedPermissions)" | tr ';' '\n' | grep -c content
+```
+
+That prints `0`. A Project Owner never notices, because Owner covers it anyway.
 
 `roles/iam.serviceAccountAdmin` is a broad grant. Use a scratch project, not a
 shared one. **`make down` does not remove these role bindings** — delete the
@@ -40,7 +51,17 @@ permissions it needs to run a scan.
 ## What you need first
 
 - A Google Cloud project with billing enabled, that you can create resources in
-- `gcloud` and `bq` installed, and `gcloud auth login` done
+- `gcloud` and `bq` installed
+- **Both** logins. They are different credentials and you need each:
+
+```bash
+gcloud auth login                      # for gcloud and bq commands
+gcloud auth application-default login  # for the REST calls in teardown
+```
+
+  `make down` calls `gcloud auth application-default print-access-token`. Skip
+  the second login and teardown fails partway through.
+
 - `python3`, used only to run the ten check queries at the end
 - Owner or equivalent on the project, because step 2 edits IAM
 
@@ -106,9 +127,22 @@ error.
 make down
 ```
 
-Deletes the dataset, both buckets, the service account and the scans. It leaves
-the six role bindings on your own account, and it leaves the enabled APIs. If
-the project was only for this, deleting the project is cleaner.
+Seven steps. It removes the entry links, entries and entry groups, the profile
+and quality scans, the glossary and its terms, the custom aspect and entry
+types, both buckets, the `thelook` dataset, and finally the `ks-enrichment-sa`
+service account together with its eight role bindings.
+
+**What it leaves behind,** on purpose or because it cannot:
+
+- **The seven roles granted to your own account.** Removing them mid-teardown
+  could revoke the permission teardown still needs. Remove them by hand, or
+  delete the project.
+- **The six enabled APIs.** Harmless, and they cost nothing.
+- **Anything created only in the Console**, such as enrichment workflows, Data
+  Products or Data Domains. The script says so when it finishes.
+
+If the project existed only for this, deleting the project is cleaner than
+`make down`.
 
 ## Running the scripts directly
 

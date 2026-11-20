@@ -33,7 +33,7 @@ delete_links_for_entry() {
   done
 }
 
-echo "==> [1/6] Deleting EntryLinks, Context Set & Semantic Model entries and entry groups..."
+echo "==> [1/7] Deleting EntryLinks, Context Set & Semantic Model entries and entry groups..."
 for T in tbl_rtl_sls_pc9_dly users orders_legacy_archive_v1; do
   delete_links_for_entry "${ENTRY_LOCATION:-us}" "projects/${PROJECT_ID}/locations/${ENTRY_LOCATION:-us}/entryGroups/@bigquery/entries/bigquery.googleapis.com/projects/${PROJECT_ID}/datasets/thelook/tables/${T}"
 done
@@ -67,12 +67,12 @@ for EG_LOC in "global:thelook_semantic" "global:kcmd_smoke_test"; do
   fi
 done
 
-echo "==> [2/6] Deleting Data Profile and Data Quality scans..."
+echo "==> [2/7] Deleting Data Profile and Data Quality scans..."
 for S in thelook-erp-fact-profile thelook-erp-fact-dq; do
   gcloud dataplex datascans delete "${S}" --project="${PROJECT_ID}" --location="${LOCATION}" --quiet 2>/dev/null || true
 done
 
-echo "==> [3/6] Deleting Business Glossary terms, category, and glossary..."
+echo "==> [3/7] Deleting Business Glossary terms, category, and glossary..."
 GLOSSARY="retail-enterprise-glossary"
 # The glossary now lives at ENTRY_LOCATION, with its entries. "global" stays in
 # this list so a lab built by an earlier version of the tutorial still cleans up.
@@ -100,7 +100,7 @@ for GL_LOC in "${ENTRY_LOCATION:-us}" "global" "${LOCATION}"; do
   done
 done
 
-echo "==> [4/6] Deleting Custom Aspect Types & kcmd Custom Entry Types..."
+echo "==> [4/7] Deleting Custom Aspect Types & kcmd Custom Entry Types..."
 # Aspect types still referenced by entries that are being deleted asynchronously fail on the first try; retry briefly.
 for ATTEMPT in 1 2 3; do
   REMAINING=0
@@ -121,10 +121,35 @@ for ATTEMPT in 1 2 3; do
   sleep 20
 done
 
-echo "==> [5/6] Deleting GCS Signal & Eval buckets..."
+echo "==> [5/7] Deleting GCS Signal & Eval buckets..."
 gcloud storage rm --recursive "gs://${PROJECT_ID}-ks-signals" "gs://${PROJECT_ID}-ks-eval" 2>/dev/null || true
 
-echo "==> [6/6] Deleting BigQuery 'thelook' dataset (including Property Graphs & Tables)..."
+echo "==> [6/7] Deleting BigQuery 'thelook' dataset (including Property Graphs & Tables)..."
 bq rm -r -f -d "${PROJECT_ID}:thelook" 2>/dev/null || true
 
+echo "==> [7/7] Removing the enrichment service account and its role bindings..."
+# setup_lab.sh creates this account and grants it project-level roles. Deleting
+# the account without removing the bindings leaves them in the policy as
+# "deleted:serviceAccount:..." entries, so remove them first.
+SA="ks-enrichment-sa@${PROJECT_ID}.iam.gserviceaccount.com"
+if gcloud iam service-accounts describe "${SA}" --project="${PROJECT_ID}" >/dev/null 2>&1; then
+  for ROLE in \
+    roles/dataplex.catalogEditor \
+    roles/dataplex.catalogViewer \
+    roles/dataplex.contentEditor \
+    roles/serviceusage.serviceUsageConsumer \
+    roles/bigquery.dataViewer \
+    roles/bigquery.jobUser \
+    roles/bigquery.resourceViewer \
+    roles/storage.objectViewer; do
+    gcloud projects remove-iam-policy-binding "${PROJECT_ID}" \
+      --member="serviceAccount:${SA}" --role="${ROLE}" --quiet >/dev/null 2>&1 || true
+  done
+  gcloud iam service-accounts delete "${SA}" --project="${PROJECT_ID}" --quiet || true
+  echo "    removed ${SA}"
+else
+  echo "    ${SA} is already gone"
+fi
+
 echo "Teardown complete. (If you created UI-only Enrichment Workflows, Data Products, or Data Domains, remove them in the Console UI.)"
+echo "The roles granted to YOUR OWN account by setup_lab.sh are left in place."
