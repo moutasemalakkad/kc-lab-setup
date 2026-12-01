@@ -21,10 +21,10 @@ up: ## PAID  build the warehouse, buckets and IAM, then check all 10 queries
 	@echo "Project:  $(PROJECT_ID)"
 	@echo "Creates:  a BigQuery dataset (~500 MB), 2 Cloud Storage buckets,"
 	@echo "          1 service account, and IAM bindings on this project."
-	@echo "Grants:   7 roles to $$(gcloud config get-value account 2>/dev/null),"
+	@echo "Grants:   8 roles to $$(gcloud config get-value account 2>/dev/null),"
 	@echo "          including roles/iam.serviceAccountAdmin."
 	@echo "Cost:     a few US dollars if left running. Remove it with: make down"
-	@echo "Note:     'make down' does NOT remove those 7 role bindings."
+	@echo "Note:     'make down' does NOT remove those 8 role bindings."
 	@read -p "Type 'execute' to confirm: " answer; \
 	  [ "$$answer" = "execute" ] || { echo "aborted"; exit 1; }
 	PROJECT_ID=$(PROJECT_ID) LOCATION=$(LOCATION) bash scripts/setup_lab.sh
@@ -35,7 +35,7 @@ down: ## PAID-CLEANUP  delete everything make up created, except your own roles
 	@echo "Deletes: catalog entries and links, both scans, the glossary, the"
 	@echo "         custom types, both buckets, the thelook dataset, and the"
 	@echo "         ks-enrichment-sa service account with its role bindings."
-	@echo "Leaves:  the 7 role bindings on YOUR account, the enabled APIs, and"
+	@echo "Leaves:  the 8 role bindings on YOUR account, the enabled APIs, and"
 	@echo "         anything you created only in the Console."
 	@read -p "Type 'delete' to confirm: " answer; \
 	  [ "$$answer" = "delete" ] || { echo "aborted"; exit 1; }

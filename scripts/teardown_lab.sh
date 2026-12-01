@@ -7,7 +7,19 @@
 # ==============================================================================
 set -euo pipefail
 
-export PROJECT_ID="${PROJECT_ID:-$(gcloud config get-value project)}"
+PROJECT_ID="${PROJECT_ID:-$(gcloud config get-value project 2>/dev/null || true)}"
+if [ -z "${PROJECT_ID}" ] || [ "${PROJECT_ID}" = "(unset)" ]; then
+  echo "ERROR: PROJECT_ID is not set." >&2
+  echo "Run 'gcloud projects list', then run 'gcloud config set project <PROJECT_ID>' (or 'make down PROJECT_ID=<PROJECT_ID>')." >&2
+  exit 1
+fi
+if ! gcloud projects describe "${PROJECT_ID}" --format='value(projectNumber)' >/dev/null; then
+  echo "ERROR: Failed to describe project '${PROJECT_ID}'." >&2
+  echo "Run 'gcloud projects list', then run 'gcloud config set project <PROJECT_ID>' (or 'make down PROJECT_ID=<PROJECT_ID>')." >&2
+  exit 1
+fi
+export PROJECT_ID
+
 export LOCATION="${LOCATION:-us-central1}"
 gcloud config set dataplex/location "${LOCATION}"
 TOKEN="$(gcloud auth application-default print-access-token)"

@@ -1,13 +1,33 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# Google Cloud Knowledge Catalog & Knowledge Studio Workshop — Setup Script
+# Google Cloud Knowledge Catalog & Knowledge Studio Workshop: Setup Script
 # Provisions IAM, the 'thelook' Enterprise Trap Warehouse, GCS Signal/Eval
 # Buckets, and Execute-Gates all 10 Benchmark Gold SQL Queries.
 # ==============================================================================
 set -euo pipefail
 
-export PROJECT_ID="${PROJECT_ID:-$(gcloud config get-value project)}"
-export PROJECT_NUMBER=$(gcloud projects describe "${PROJECT_ID}" --format='value(projectNumber)')
+PROJECT_ID="${PROJECT_ID:-$(gcloud config get-value project 2>/dev/null || true)}"
+if [ -z "${PROJECT_ID}" ] || [ "${PROJECT_ID}" = "(unset)" ]; then
+  echo "ERROR: PROJECT_ID is not set." >&2
+  echo "Run 'gcloud projects list', then run 'gcloud config set project <PROJECT_ID>' (or 'make up PROJECT_ID=<PROJECT_ID>')." >&2
+  exit 1
+fi
+export PROJECT_ID
+
+if ! PROJECT_NUMBER="$(gcloud projects describe "${PROJECT_ID}" --format='value(projectNumber)')" || [ -z "${PROJECT_NUMBER}" ]; then
+  echo "ERROR: Failed to describe project '${PROJECT_ID}'." >&2
+  echo "Run 'gcloud projects list', then run 'gcloud config set project <PROJECT_ID>' (or 'make up PROJECT_ID=<PROJECT_ID>')." >&2
+  exit 1
+fi
+export PROJECT_NUMBER
+
+if ! USER_EMAIL="$(gcloud config get-value account 2>/dev/null)" || [ -z "${USER_EMAIL}" ] || [ "${USER_EMAIL}" = "(unset)" ]; then
+  echo "ERROR: No active gcloud account is configured." >&2
+  echo "Run 'gcloud auth login' first, then re-run this script." >&2
+  exit 1
+fi
+export USER_EMAIL
+
 export LOCATION="${LOCATION:-us-central1}"
 # The catalog location of a BigQuery entry follows its DATASET, not your region.
 # thelook is created in the US multi-region because its source,
@@ -15,7 +35,6 @@ export LOCATION="${LOCATION:-us-central1}"
 # locations. So its entries live in locations/us, and every entry path below
 # and in the tutorials must use ENTRY_LOCATION, not LOCATION.
 export ENTRY_LOCATION="${ENTRY_LOCATION:-us}"
-export USER_EMAIL=$(gcloud config get-value account)
 export SA="ks-enrichment-sa@${PROJECT_ID}.iam.gserviceaccount.com"
 export AGENT="service-${PROJECT_NUMBER}@gcp-sa-dataplex.iam.gserviceaccount.com"
 export LABELS="env=prod,domain=retail-ecommerce,data-product=thelook-analytics,owner-team=retail-bi-stewards,governance-tier=tier-1-certified,cost-center=cc-4020"
@@ -23,6 +42,7 @@ export LABELS="env=prod,domain=retail-ecommerce,data-product=thelook-analytics,o
 echo "==> [1/5] Configuring Dataplex location (${LOCATION}) and enabling APIs on ${PROJECT_ID}..."
 gcloud config set dataplex/location "${LOCATION}"
 gcloud services enable \
+  --project="${PROJECT_ID}" \
   dataplex.googleapis.com \
   datalineage.googleapis.com \
   bigquery.googleapis.com \
@@ -37,16 +57,17 @@ gcloud iam service-accounts describe "${SA}" --project="${PROJECT_ID}" >/dev/nul
     --project="${PROJECT_ID}" \
     --display-name="Knowledge Studio enrichment"
 
-# roles/dataplex.catalogAdmin carries no content permission at all, so it does
-# not cover Context Sets. Check it yourself:
+# roles/dataplex.catalogAdmin carries 0 content permissions, so it does not
+# cover Context Sets. Check it yourself:
 #   gcloud iam roles describe roles/dataplex.catalogAdmin \
 #     --format="value(includedPermissions)" | tr ';' '\n' | grep -c content
-# That prints 0. A Project Owner never notices, because Owner covers it. Anyone
-# else fails at the first step that creates a Context Set, which is why
-# contentCreator is granted here and contentEditor to the service account.
+# That prints 0. Even roles/owner omits getContextSet, requestContextChanges,
+# and entries.*Context (Owner only includes createContextSet), so both
+# contentCreator and contentEditor must be granted explicitly here.
 for ROLE in \
   roles/dataplex.catalogAdmin \
   roles/dataplex.contentCreator \
+  roles/dataplex.contentEditor \
   roles/dataplex.dataDomainAdmin \
   roles/dataplex.dataProductsAdmin \
   roles/dataplex.dataScanAdmin \

@@ -20,28 +20,32 @@ make down      # deletes everything it created
 Cloud Storage buckets holding 7 KB, and the queries the setup runs. A few US
 dollars if you leave it up for a week. `make down` removes all of it.
 
-**It changes IAM on your project.** `make up` grants **your own account** seven
+**It changes IAM on your project.** `make up` grants **your own account** eight
 roles so the later steps work:
 
 ```
-roles/dataplex.catalogAdmin        roles/dataplex.dataScanAdmin
-roles/dataplex.contentCreator      roles/iam.serviceAccountAdmin
+roles/dataplex.catalogAdmin        roles/dataplex.dataProductsAdmin
+roles/dataplex.contentCreator      roles/dataplex.dataScanAdmin
+roles/dataplex.contentEditor       roles/iam.serviceAccountAdmin
 roles/dataplex.dataDomainAdmin     roles/iam.serviceAccountUser
-roles/dataplex.dataProductsAdmin
 ```
 
-`contentCreator` is in that list for a reason worth knowing: `catalogAdmin`
-contains **no** content permission, so it does not cover Context Sets. Check it:
+`contentCreator` and `contentEditor` are in that list for a reason worth
+knowing: `roles/dataplex.catalogAdmin` has 0 content permissions, so it does
+not cover Context Sets. Check it:
 
 ```bash
 gcloud iam roles describe roles/dataplex.catalogAdmin \
   --format="value(includedPermissions)" | tr ';' '\n' | grep -c content
 ```
 
-That prints `0`. A Project Owner never notices, because Owner covers it anyway.
+That prints `0`. Even `roles/owner` omits `getContextSet`,
+`requestContextChanges`, and `entries.*Context` (Owner only includes
+`createContextSet`), so even a Project Owner hits Context Set permission errors
+without explicit `contentCreator` and `contentEditor` grants.
 
 `roles/iam.serviceAccountAdmin` is a broad grant. Use a scratch project, not a
-shared one. **`make down` does not remove these role bindings** — delete the
+shared one. **`make down` does not remove these role bindings**: delete the
 project, or remove them by hand.
 
 **It creates a service account** named `ks-enrichment-sa` and grants it read
@@ -78,12 +82,12 @@ gcloud auth application-default login  # for the REST calls in teardown
 Step 3 copies five tables from the public `bigquery-public-data.thelook_ecommerce`
 dataset, then derives two more that are the point of the exercise:
 
-- **`tbl_rtl_sls_pc9_dly`** — the same sales data with cryptic column names.
+- **`tbl_rtl_sls_pc9_dly`**: the same sales data with cryptic column names.
   `grs_rev_usd` is revenue, `ord_stat_cd` is a one-letter status where `C` means
   settled and `R` means returned, `sls_u_qty` is always 1 because a row is one
   unit. Nothing in the schema says any of that, which is why an agent asked for
   net revenue counts returned and cancelled orders too.
-- **`orders_legacy_archive_v1`** — a stale copy of pre-2022 orders. It looks
+- **`orders_legacy_archive_v1`**: a stale copy of pre-2022 orders. It looks
   like a reasonable table to query and is the wrong answer every time.
 
 Step 5 is the part worth keeping. It executes each of the ten gold answers and
@@ -134,7 +138,7 @@ service account together with its eight role bindings.
 
 **What it leaves behind,** on purpose or because it cannot:
 
-- **The seven roles granted to your own account.** Removing them mid-teardown
+- **The eight roles granted to your own account.** Removing them mid-teardown
   could revoke the permission teardown still needs. Remove them by hand, or
   delete the project.
 - **The six enabled APIs.** Harmless, and they cost nothing.
