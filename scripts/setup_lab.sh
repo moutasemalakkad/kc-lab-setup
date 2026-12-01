@@ -175,6 +175,5 @@ gcloud storage cp /tmp/eval_set.jsonl "gs://${PROJECT_ID}-ks-eval/eval_set.jsonl
 echo "==> [5/5] Execute-Gating all 10 Gold SQL Queries against ${PROJECT_ID}.thelook..."
 python3 "${SCRIPT_DIR}/run_baseline.py" \
   --eval-file /tmp/eval_set.jsonl \
-  --project "${PROJECT_ID}" \
-  --html-out "${SCRIPT_DIR}/../out/baseline_report.html"
-echo "Lab setup and execute-gate complete! Run 'make baseline-ui' for the HTML scorecard."
+  --project "${PROJECT_ID}"
+echo "Lab setup and execute-gate complete! Re-run 'make baseline' anytime to print your Answer Key."

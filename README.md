@@ -10,10 +10,9 @@ This repo is only the setup. There is no tutorial here.
 git clone https://github.com/moutasemalakkad/kc-lab-setup.git
 cd kc-lab-setup
 export PROJECT_ID="your-project"
-make up            # asks you to type 'execute' first
-make baseline      # re-run the 10 gold queries and print the formatted scorecard
-make baseline-ui   # serve the HTML scorecard on port 8080 (Cloud Shell Web Preview)
-make down          # deletes everything it created
+make up        # asks you to type 'execute' first
+make baseline  # re-run all 10 gold queries and print your terminal Answer Key
+make down      # deletes everything it created
 ```
 
 ## Read this before you run it
@@ -79,7 +78,7 @@ gcloud auth application-default login  # for the REST calls in teardown
 | 2 | Creates the service account and the IAM bindings above |
 | 3 | Creates the `thelook` dataset and its tables |
 | 4 | Creates two Cloud Storage buckets and uploads two small files |
-| 5 | Runs all ten gold queries in parallel, prints the Golden Baseline scorecard, and writes the HTML report |
+| 5 | Runs all ten gold queries in parallel and prints your terminal Answer Key |
 
 Step 3 copies five tables from the public `bigquery-public-data.thelook_ecommerce`
 dataset, then derives two more that are the point of the exercise:
@@ -93,45 +92,22 @@ dataset, then derives two more that are the point of the exercise:
   like a reasonable table to query and is the wrong answer every time.
 
 Step 5 calls `scripts/run_baseline.py`. It executes all ten gold queries in
-parallel, fails if any query errors or returns zero rows, prints a grouped
-Golden Baseline scorecard to the terminal, and writes a self-contained HTML
-scorecard to `out/baseline_report.html` and `out/index.html`.
+parallel, fails if any query errors or returns zero rows, and prints a compact
+terminal Answer Key for the 5 Lab 1 core tests.
 
-## Golden Baseline scorecard (`make baseline` and `make baseline-ui`)
+## Printing your Answer Key (`make baseline`)
 
-You can regenerate the baseline scorecard at any time after `make up` without
+You can re-run the ten gold queries at any time after `make up` without
 rebuilding the warehouse:
 
 ```bash
-make baseline
+make baseline               # verifies all 10 queries; prints Test 1 through Test 5
+make baseline ARGS=--all    # also prints the 5 extended Lab 3 queries (Extra 1 through Extra 5)
 ```
 
-`make baseline` runs `scripts/run_baseline.py` (pure Python standard library, no
-`pip install` needed), keeps `eval/eval_set.jsonl` untouched on disk, and prints
-two groups:
-
-- **Part A (5 Core Live Chat Probes, Lab 1 Section 4)**: `Q1`, `Q2`, `Q3`, `Q5`,
-  and `Q6`, with formatted USD, percent, and full Top-5 answers, the hidden
-  business rule tested by each probe, a compact shorthand/status key (`MB`,
-  `WT`, `OW`, `SW`, `'C'/'R'/'X'/'S'/'P'`), and the 5 copy-pasteable `@BqJobs`
-  prompts for Knowledge Catalog > Studio > New chat.
-- **Part B (5 Extended Enrichment Benchmarks, Lab 3)**: `Q4`, `Q7`, `Q8`, `Q9`,
-  and `Q10` (top 5 rows in the CLI for multi-country queries, full row sets in
-  the HTML report).
-
-To inspect the self-contained HTML scorecard in a browser or Cloud Shell Web
-Preview:
-
-```bash
-make baseline-ui                    # serves out/ on port 8080 (override with BASELINE_PORT=...)
-```
-
-If `out/index.html` is missing, `make baseline-ui` runs `make baseline` first.
-In Cloud Shell, open **Web Preview** (top right) > **Change port** > `8080` >
-**Change and Preview**. The HTML scorecard requires no external CDNs and
-includes one-click copy buttons for all 5 `@BqJobs` prompts, expandable Gold SQL
-blocks, a Shorthand & Status Cheat Sheet, and a `localStorage`-backed Section 4
-tracker (`Not run`, `Failed as expected`, `Matched baseline`).
+`scripts/run_baseline.py` uses only the Python standard library (no `pip
+install` required) and substitutes your project ID in memory without modifying
+`eval/eval_set.jsonl`.
 
 ## The two data files
 
