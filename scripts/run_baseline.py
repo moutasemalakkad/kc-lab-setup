@@ -28,13 +28,18 @@ BENCHMARK_META: dict[str, dict[str, Any]] = {
     "01-net-rev-2025": {
         "part": "A",
         "order": 1,
-        "qid": "Q1",
+        "label": "Test 1 of 5",
         "title": "FY2025 Net Revenue",
         "kind": "scalar",
         "value_col": "net_revenue",
-        "value_label": "Net Revenue",
+        "value_label": "Verified Answer (Net Revenue)",
         "fmt": "usd",
-        "rule": (
+        "why_tricked": (
+            "The AI does not know that 'C' means completed orders (so it sums "
+            "cancelled and returned orders ~4x too high) or that our fiscal year "
+            "runs Feb 2 to Jan 31."
+        ),
+        "sql_rule": (
             "Authoritative fact table tbl_rtl_sls_pc9_dly (not "
             "orders_legacy_archive_v1), settled rows only (ord_stat_cd = 'C'), "
             "and NRF 4-5-4 FY2025 dates (2025-02-02 to 2026-01-31, not calendar 2025)."
@@ -43,13 +48,17 @@ BENCHMARK_META: dict[str, dict[str, Any]] = {
     "02-mb-aur": {
         "part": "A",
         "order": 2,
-        "qid": "Q2",
+        "label": "Test 2 of 5",
         "title": "MB Average Unit Retail (AUR)",
         "kind": "scalar",
         "value_col": "aur",
-        "value_label": "AUR",
+        "value_label": "Verified Answer (AUR)",
         "fmt": "usd",
-        "rule": (
+        "why_tricked": (
+            "The shorthand 'MB' (Men's Bottoms: Jeans, Pants, Shorts) does not "
+            "exist in the table, so the AI filters for 'MB' literally and gets NULL."
+        ),
+        "sql_rule": (
             "MB shorthand = Men's Bottoms (dept_nm = 'Men' AND prod_cat_desc IN "
             "('Jeans', 'Pants', 'Shorts')), AUR = SUM(grs_rev_usd) / SUM(sls_u_qty), "
             "settled orders only (ord_stat_cd = 'C')."
@@ -58,13 +67,18 @@ BENCHMARK_META: dict[str, dict[str, Any]] = {
     "03-wt-gm-pct": {
         "part": "A",
         "order": 3,
-        "qid": "Q3",
+        "label": "Test 3 of 5",
         "title": "WT Realized Gross Margin %",
         "kind": "scalar",
         "value_col": "gm_pct",
-        "value_label": "Realized GM %",
+        "value_label": "Verified Answer (Realized GM %)",
         "fmt": "pct",
-        "rule": (
+        "why_tricked": (
+            "The shorthand 'WT' (Women's Tops: Tops & Tees, Sweaters) is not in "
+            "the schema, and the AI does not know which status code counts as "
+            "realized sales."
+        ),
+        "sql_rule": (
             "WT shorthand = Women's Tops (dept_nm = 'Women' AND prod_cat_desc IN "
             "('Tops & Tees', 'Sweaters')), SAFE_DIVIDE(SUM(grs_rev_usd - "
             "unit_cogs_usd), SUM(grs_rev_usd)) * 100, ord_stat_cd = 'C'."
@@ -73,7 +87,7 @@ BENCHMARK_META: dict[str, dict[str, Any]] = {
     "05-top5-return-rate": {
         "part": "A",
         "order": 4,
-        "qid": "Q5",
+        "label": "Test 4 of 5",
         "title": "Top 5 Brands by Net Return Rate",
         "kind": "table",
         "dim_col": "brand_nm",
@@ -82,7 +96,11 @@ BENCHMARK_META: dict[str, dict[str, Any]] = {
         "value_label": "Net Return Rate",
         "fmt": "pct",
         "cli_limit": 5,
-        "rule": (
+        "why_tricked": (
+            "The AI includes cancelled orders in the denominator or ranks tiny "
+            "2-item brands instead of enforcing the 50-unit minimum."
+        ),
+        "sql_rule": (
             "Net Return Rate = COUNTIF(ord_stat_cd = 'R') * 100.0 / "
             "COUNTIF(ord_stat_cd IN ('C', 'R')), excluding Cancelled ('X'), "
             "Shipped ('S'), and Processing ('P'), with volume floor "
@@ -92,7 +110,7 @@ BENCHMARK_META: dict[str, dict[str, Any]] = {
     "06-top5-aur": {
         "part": "A",
         "order": 5,
-        "qid": "Q6",
+        "label": "Test 5 of 5",
         "title": "Top 5 Brands by AUR",
         "kind": "table",
         "dim_col": "brand_nm",
@@ -101,7 +119,11 @@ BENCHMARK_META: dict[str, dict[str, Any]] = {
         "value_label": "AUR",
         "fmt": "usd",
         "cli_limit": 5,
-        "rule": (
+        "why_tricked": (
+            "Without the 50-unit minimum volume rule, a boutique brand that sold "
+            "1 or 2 expensive items wins #1."
+        ),
+        "sql_rule": (
             "AUR = SUM(grs_rev_usd) / SUM(sls_u_qty), settled orders only "
             "(ord_stat_cd = 'C'), with minimum-volume floor "
             "HAVING SUM(sls_u_qty) >= 50."
@@ -111,7 +133,7 @@ BENCHMARK_META: dict[str, dict[str, Any]] = {
     "04-ow-net-rev-by-dept": {
         "part": "B",
         "order": 1,
-        "qid": "Q4",
+        "label": "Extra 1 of 5",
         "title": "OW Net Revenue by Department",
         "kind": "table",
         "dim_col": "dept_nm",
@@ -120,7 +142,12 @@ BENCHMARK_META: dict[str, dict[str, Any]] = {
         "value_label": "Net Revenue",
         "fmt": "usd",
         "cli_limit": None,
-        "rule": (
+        "why_tricked": (
+            "The shorthand 'OW' (Outerwear & Coats) is not in the table, and "
+            "summing all order statuses inflates revenue with cancelled and "
+            "returned orders."
+        ),
+        "sql_rule": (
             "OW shorthand = Outerwear (prod_cat_desc = 'Outerwear & Coats'), "
             "settled orders only (ord_stat_cd = 'C'), grouped by dept_nm."
         ),
@@ -128,7 +155,7 @@ BENCHMARK_META: dict[str, dict[str, Any]] = {
     "07-fulfillment-by-country": {
         "part": "B",
         "order": 2,
-        "qid": "Q7",
+        "label": "Extra 2 of 5",
         "title": "Average Fulfillment Time by Country",
         "kind": "table",
         "dim_col": "country",
@@ -137,7 +164,11 @@ BENCHMARK_META: dict[str, dict[str, Any]] = {
         "value_label": "Avg Fulfillment",
         "fmt": "days",
         "cli_limit": 5,
-        "rule": (
+        "why_tricked": (
+            "Averaging delivery days across all order statuses mixes in "
+            "incomplete orders instead of measuring completed deliveries only."
+        ),
+        "sql_rule": (
             "Join tbl_rtl_sls_pc9_dly.cust_id = users.id and compute "
             "AVG(fulf_days) filtered strictly to settled rows (ord_stat_cd = 'C')."
         ),
@@ -145,7 +176,7 @@ BENCHMARK_META: dict[str, dict[str, Any]] = {
     "08-active-customers-2025": {
         "part": "B",
         "order": 3,
-        "qid": "Q8",
+        "label": "Extra 3 of 5",
         "title": "FY2025 Active Customers by Country",
         "kind": "table",
         "dim_col": "country",
@@ -154,7 +185,12 @@ BENCHMARK_META: dict[str, dict[str, Any]] = {
         "value_label": "Active Customers",
         "fmt": "int",
         "cli_limit": 5,
-        "rule": (
+        "why_tricked": (
+            "The AI counts customers from calendar year 2025 or includes "
+            "cancelled orders instead of completed orders in our Feb 2 to Jan 31 "
+            "fiscal year."
+        ),
+        "sql_rule": (
             "Join cust_id = users.id, COUNT(DISTINCT cust_id), settled orders "
             "only (ord_stat_cd = 'C'), and NRF 4-5-4 FY2025 "
             "(2025-02-02 to 2026-01-31)."
@@ -163,13 +199,17 @@ BENCHMARK_META: dict[str, dict[str, Any]] = {
     "09-sw-gross-margin": {
         "part": "B",
         "order": 4,
-        "qid": "Q9",
+        "label": "Extra 4 of 5",
         "title": "SW Realized Gross Margin (USD)",
         "kind": "scalar",
         "value_col": "gross_margin_usd",
         "value_label": "Realized Gross Margin",
         "fmt": "usd",
-        "rule": (
+        "why_tricked": (
+            "The shorthand 'SW' (Swim) is not stored in the table, and counting "
+            "unsettled orders distorts realized gross margin."
+        ),
+        "sql_rule": (
             "SW shorthand = Swimwear (prod_cat_desc = 'Swim'), "
             "SUM(grs_rev_usd - unit_cogs_usd), settled orders only "
             "(ord_stat_cd = 'C')."
@@ -178,7 +218,7 @@ BENCHMARK_META: dict[str, dict[str, Any]] = {
     "10-top5-gm-pct": {
         "part": "B",
         "order": 5,
-        "qid": "Q10",
+        "label": "Extra 5 of 5",
         "title": "Top 5 Brands by Realized Gross Margin %",
         "kind": "table",
         "dim_col": "brand_nm",
@@ -187,7 +227,12 @@ BENCHMARK_META: dict[str, dict[str, Any]] = {
         "value_label": "Realized GM %",
         "fmt": "pct",
         "cli_limit": 5,
-        "rule": (
+        "why_tricked": (
+            "Without excluding unsettled orders and enforcing the 50-unit "
+            "minimum volume rule, tiny brands with only a few sales dominate the "
+            "top 5."
+        ),
+        "sql_rule": (
             "SAFE_DIVIDE(SUM(grs_rev_usd - unit_cogs_usd), SUM(grs_rev_usd)) "
             "* 100, settled orders only (ord_stat_cd = 'C'), with volume floor "
             "HAVING SUM(sls_u_qty) >= 50."
@@ -329,12 +374,13 @@ def load_eval_items(eval_file: Path, project: str) -> list[dict[str, Any]]:
                 meta = {
                     "part": "B",
                     "order": 100 + line_no,
-                    "qid": f"Q{line_no}",
+                    "label": f"Extra {line_no}",
                     "title": display_name,
                     "kind": "generic",
                     "fmt": "raw",
                     "cli_limit": 5,
-                    "rule": "Custom benchmark query from eval_set.jsonl.",
+                    "why_tricked": "Custom benchmark query from eval_set.jsonl.",
+                    "sql_rule": "Custom benchmark query from eval_set.jsonl.",
                 }
 
             items.append(
@@ -428,7 +474,7 @@ def split_parts(results: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], li
 def print_result_cli(res: dict[str, Any]) -> None:
     meta = res["meta"]
     rows = res["rows"]
-    print(f"  [{meta['qid']}] {res['display_name']}  ({len(rows)} row(s), {res['elapsed_s']:.1f}s)")
+    print(f"  [{meta['label']}] {res['display_name']}  ({len(rows)} row(s), {res['elapsed_s']:.1f}s)")
     print(f"       Question: {res['question']}")
 
     kind = meta["kind"]
@@ -452,7 +498,7 @@ def print_result_cli(res: dict[str, Any]) -> None:
     else:
         print(f"       Answer:   {rows[0]}")
 
-    print(f"       Rule:     {meta['rule']}")
+    print(f"       Why the AI gets tricked: {meta['why_tricked']}")
     print()
 
 
@@ -470,10 +516,17 @@ def print_cli_scorecard(
     thin = "-" * 78
 
     print(bar)
-    print(f"GOLDEN BASELINE SCORECARD  |  Project: {project}")
+    print(f"GOLDEN BASELINE ANSWER KEY  |  Project: {project}")
     print(f"Dataset: {project}.thelook  |  Passed: {total}/{total}  |  Runtime: {total_elapsed:.1f}s")
     print(f"Eval source: {eval_file}  |  Generated: {generated_at}")
     print(bar)
+    print()
+
+    print("HOW TO USE THIS ANSWER KEY")
+    print(thin)
+    print("  1. Think of this as your Teacher's Answer Key: focus only on Test 1 through Test 5 below.")
+    print("  2. Copy the 5 @BqJobs prompts into Google Cloud Console > Knowledge Catalog > Studio > New chat (Thinking level = Low, no Context Set).")
+    print("  3. Compare each AI reply to the verified answer below; when it misses, expand Tool Calls in Studio Chat to see which rule it missed.")
     print()
 
     print("PART A: 5 CORE LIVE CHAT PROBES (Lab 1, Section 4)")
@@ -487,7 +540,7 @@ def print_cli_scorecard(
         print(f"@BqJobs {res['question']}")
     print()
 
-    print("SHORTHAND & STATUS KEY")
+    print("OPTIONAL REFERENCE: SHORTHAND & STATUS KEY")
     print(thin)
     for code, name, predicate in SHORTHAND_ITEMS:
         print(f"  {code:<4} {name:<16} {predicate}")
@@ -496,7 +549,7 @@ def print_cli_scorecard(
     print("  Floor:       Brand rankings require HAVING SUM(sls_u_qty) >= 50")
     print()
 
-    print("PART B: 5 EXTENDED ENRICHMENT BENCHMARKS (Lab 3)")
+    print("PART B: LAB 3 EXTRA QUERIES (5 additional queries used automatically in Lab 3)")
     print(thin)
     for res in part_b:
         print_result_cli(res)
@@ -566,11 +619,12 @@ def attr_escape(value: str) -> str:
 
 def render_probe_card(res: dict[str, Any], is_core: bool) -> str:
     meta = res["meta"]
-    qid = html.escape(meta["qid"], quote=True)
+    label = html.escape(meta["label"], quote=True)
     name = html.escape(res["display_name"], quote=True)
     title = html.escape(meta["title"], quote=True)
     question = html.escape(res["question"], quote=True)
-    rule = html.escape(meta["rule"], quote=True)
+    why_tricked = html.escape(meta["why_tricked"], quote=True)
+    sql_rule = html.escape(meta["sql_rule"], quote=True)
     sql_escaped = html.escape(res["sql"], quote=True)
     sql_attr = attr_escape(res["sql"])
     row_count = len(res["rows"])
@@ -585,10 +639,13 @@ def render_probe_card(res: dict[str, Any], is_core: bool) -> str:
         prompt_esc = html.escape(prompt_text, quote=True)
         prompt_attr = attr_escape(prompt_text)
         tracker_html = (
-            f'<div class="tracker" data-probe-id="{name}" role="group" aria-label="Section 4 status for {qid}">'
+            '<div class="tracker-wrap">'
+            '<div class="tracker-helper">Personal grading checklist for Section 4 Studio Chat:</div>'
+            f'<div class="tracker" data-probe-id="{name}" role="group" aria-label="Section 4 status for {label}">'
             '<button type="button" class="track-btn" data-status="not_run">Not run</button>'
             '<button type="button" class="track-btn" data-status="failed_expected">Failed as expected</button>'
             '<button type="button" class="track-btn" data-status="matched">Matched baseline</button>'
+            "</div>"
             "</div>"
         )
         prompt_box_html = (
@@ -605,22 +662,23 @@ def render_probe_card(res: dict[str, Any], is_core: bool) -> str:
         f'<article class="card" data-card-id="{name}">'
         '<div class="card-top">'
         '<div class="card-id-group">'
-        f'<span class="badge badge-q">{qid}</span>'
+        f'<span class="badge badge-q">{label}</span>'
         f'<span class="card-slug">{name}</span>'
         "</div>"
         f'<span class="badge badge-meta">{row_count} row(s) | {elapsed}</span>'
         "</div>"
         f'<h3 class="card-title">{title}</h3>'
         f'<p class="card-question">{question}</p>'
-        f"{tracker_html}"
         f"{answer_html}"
-        f'<div class="rule-box"><strong>Rule tested:</strong> {rule}</div>'
+        f'<div class="rule-box"><strong>Why the AI gets tricked:</strong> {why_tricked}</div>'
+        f"{tracker_html}"
         f"{prompt_box_html}"
         '<details class="sql-details">'
         '<summary class="sql-summary">'
         "<span>Expand Gold SQL</span>"
         f'<button type="button" class="btn-copy btn-copy-sm" data-copy="{sql_attr}">Copy SQL</button>'
         "</summary>"
+        f'<p class="sql-rule-note"><strong>Exact SQL rule:</strong> {sql_rule}</p>'
         f'<pre class="sql-code"><code>{sql_escaped}</code></pre>'
         "</details>"
         "</article>"
@@ -849,8 +907,9 @@ def render_html_report(
   .badge-meta {{ background: var(--surface-alt); color: var(--muted); font-weight: 600; }}
   .card-slug {{
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    font-size: 12px;
+    font-size: 11px;
     color: var(--muted);
+    opacity: 0.85;
   }}
   .card-title {{
     margin: 0;
@@ -860,6 +919,47 @@ def render_html_report(
   .card-question {{
     margin: -6px 0 0;
     font-size: 13.5px;
+    color: var(--muted);
+  }}
+  .guide-box {{
+    background: #eef5ff;
+    border: 1px solid #bfd7fb;
+    border-left: 4px solid var(--accent);
+    border-radius: var(--radius);
+    padding: 16px 20px;
+    margin-bottom: 22px;
+  }}
+  .guide-box h2 {{
+    margin: 0 0 10px;
+    font-size: 16px;
+    font-weight: 700;
+    color: #174ea6;
+  }}
+  .guide-steps {{
+    margin: 0;
+    padding-left: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-size: 13.5px;
+    color: var(--text);
+  }}
+  .guide-steps li {{ line-height: 1.5; }}
+  .guide-steps code {{
+    background: rgba(255, 255, 255, 0.85);
+    border: 1px solid #cdddf6;
+    border-radius: 4px;
+    padding: 1px 5px;
+    font-size: 12.5px;
+  }}
+  .tracker-wrap {{
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }}
+  .tracker-helper {{
+    font-size: 11.5px;
+    font-weight: 600;
     color: var(--muted);
   }}
   .tracker {{
@@ -999,8 +1099,14 @@ def render_html_report(
     list-style: none;
   }}
   .sql-summary::-webkit-details-marker {{ display: none; }}
-  .sql-code {{
+  .sql-rule-note {{
     margin: 10px 0 0;
+    font-size: 12px;
+    color: var(--muted);
+  }}
+  .sql-rule-note strong {{ color: var(--text); }}
+  .sql-code {{
+    margin: 8px 0 0;
     padding: 12px;
     border-radius: 8px;
     background: var(--code-bg);
@@ -1010,6 +1116,48 @@ def render_html_report(
     overflow-x: auto;
     white-space: pre-wrap;
     word-break: break-word;
+  }}
+  .section-drawer {{
+    margin-top: 24px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }}
+  .section-drawer-summary {{
+    padding: 14px 18px;
+    cursor: pointer;
+    font-size: 14.5px;
+    font-weight: 700;
+    color: var(--text);
+    background: var(--surface-alt);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    list-style: none;
+  }}
+  .section-drawer-summary::-webkit-details-marker {{ display: none; }}
+  .section-drawer-summary::after {{
+    content: "Show";
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--accent);
+    padding: 3px 9px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--surface);
+    flex-shrink: 0;
+  }}
+  .section-drawer[open] > .section-drawer-summary {{
+    border-bottom: 1px solid var(--border);
+  }}
+  .section-drawer[open] > .section-drawer-summary::after {{
+    content: "Hide";
+  }}
+  .section-drawer-body {{
+    padding: 18px;
+    background: var(--bg);
   }}
   .cheat-grid {{
     display: grid;
@@ -1070,51 +1218,62 @@ def render_html_report(
   </header>
 
   <main>
+    <section class="guide-box" aria-label="How to Use This Answer Key">
+      <h2>How to Use This Answer Key (3 Steps)</h2>
+      <ol class="guide-steps">
+        <li><strong>Step 1:</strong> Think of this page as your Teacher's Answer Key. Look only at the 5 bold verified answers below (<code>Test 1</code> through <code>Test 5</code>).</li>
+        <li><strong>Step 2:</strong> Click <strong>Copy All 5 @BqJobs Prompts</strong>, open Google Cloud Console &gt; <strong>Knowledge Catalog &gt; Studio &gt; New chat</strong> (select your project, set Thinking level = <code>Low</code>, no Context Set), and paste them.</li>
+        <li><strong>Step 3:</strong> Compare the AI's reply to each bold answer below. When the AI gives a different number or wrong brands, click <strong>Failed as expected</strong> (this is just a personal checklist saved in your browser) and expand Tool Calls in Studio Chat to see which rule it missed.</li>
+      </ol>
+    </section>
+
     <div class="section-head">
-      <h2>Part A: 5 Core Live Chat Probes (Lab 1, Section 4)</h2>
-      <p class="section-sub">Paste into Knowledge Catalog &gt; Studio &gt; New chat and track results locally in your browser.</p>
+      <h2>Lab 1 Answer Key: 5 Core Live Chat Probes (Test 1 of 5 through Test 5 of 5)</h2>
+      <p class="section-sub">Compare ungrounded Studio Chat replies against these 5 bold verified answers.</p>
     </div>
     <section class="grid">
       {core_cards_html}
     </section>
 
-    <div class="section-head">
-      <h2>Shorthand &amp; Status Cheat Sheet</h2>
-      <p class="section-sub">Enterprise rules defined in signals/data_dictionary.md.</p>
-    </div>
-    <section class="cheat-grid">
-      <div class="card">
-        <h3 class="card-title">Merchandising Category Shorthand</h3>
-        <div class="table-wrap">
-          <table class="data-table">
-            <thead><tr><th>Code</th><th>Meaning</th><th>SQL Predicate</th></tr></thead>
-            <tbody>{shorthand_rows}</tbody>
-          </table>
-        </div>
+    <details class="section-drawer" id="drawer-cheat-sheet">
+      <summary class="section-drawer-summary">Optional Reference: Shorthand &amp; Status Code Cheat Sheet (MB, WT, OW, SW)</summary>
+      <div class="section-drawer-body">
+        <section class="cheat-grid">
+          <div class="card">
+            <h3 class="card-title">Merchandising Category Shorthand</h3>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead><tr><th>Code</th><th>Meaning</th><th>SQL Predicate</th></tr></thead>
+                <tbody>{shorthand_rows}</tbody>
+              </table>
+            </div>
+          </div>
+          <div class="card">
+            <h3 class="card-title">Order Status Codes (ord_stat_cd) &amp; Global Rules</h3>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead><tr><th>Code</th><th>Rule</th></tr></thead>
+                <tbody>{status_rows}</tbody>
+              </table>
+            </div>
+            <ul class="rules-list">
+              <li><strong>Fact table:</strong> Query <code>tbl_rtl_sls_pc9_dly</code>; never query <code>orders_legacy_archive_v1</code>.</li>
+              <li><strong>NRF 4-5-4 FY2025:</strong> <code>trx_dt BETWEEN '2025-02-02' AND '2026-01-31'</code>.</li>
+              <li><strong>Brand volume floor:</strong> Rankings require <code>HAVING SUM(sls_u_qty) &gt;= 50</code>.</li>
+            </ul>
+          </div>
+        </section>
       </div>
-      <div class="card">
-        <h3 class="card-title">Order Status Codes (ord_stat_cd) &amp; Global Rules</h3>
-        <div class="table-wrap">
-          <table class="data-table">
-            <thead><tr><th>Code</th><th>Rule</th></tr></thead>
-            <tbody>{status_rows}</tbody>
-          </table>
-        </div>
-        <ul class="rules-list">
-          <li><strong>Fact table:</strong> Query <code>tbl_rtl_sls_pc9_dly</code>; never query <code>orders_legacy_archive_v1</code>.</li>
-          <li><strong>NRF 4-5-4 FY2025:</strong> <code>trx_dt BETWEEN '2025-02-02' AND '2026-01-31'</code>.</li>
-          <li><strong>Brand volume floor:</strong> Rankings require <code>HAVING SUM(sls_u_qty) &gt;= 50</code>.</li>
-        </ul>
-      </div>
-    </section>
+    </details>
 
-    <div class="section-head">
-      <h2>Part B: 5 Extended Enrichment Benchmarks (Lab 3)</h2>
-      <p class="section-sub">Full query result sets rendered below for Lab 3 enrichment evaluation.</p>
-    </div>
-    <section class="grid">
-      {ext_cards_html}
-    </section>
+    <details class="section-drawer" id="drawer-lab3-extra">
+      <summary class="section-drawer-summary">Lab 3 Extra Queries (5 additional queries used automatically in Lab 3: you can ignore these in Lab 1)</summary>
+      <div class="section-drawer-body">
+        <section class="grid">
+          {ext_cards_html}
+        </section>
+      </div>
+    </details>
   </main>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
