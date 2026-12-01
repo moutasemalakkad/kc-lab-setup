@@ -173,18 +173,8 @@ gcloud storage cp "${SCRIPT_DIR}/../signals/data_dictionary.md" "gs://${PROJECT_
 gcloud storage cp /tmp/eval_set.jsonl "gs://${PROJECT_ID}-ks-eval/eval_set.jsonl"
 
 echo "==> [5/5] Execute-Gating all 10 Gold SQL Queries against ${PROJECT_ID}.thelook..."
-python3 - /tmp/eval_set.jsonl "${PROJECT_ID}" <<'PY'
-import json, subprocess, sys
-path, project = sys.argv[1], sys.argv[2]
-for idx, line in enumerate(open(path), 1):
-    item = json.loads(line)
-    name = item["display_name"]
-    sql = item["evaluation_request"]["golden_response"]["text"]
-    out = subprocess.check_output(
-        ["bq", "query", f"--project_id={project}", "--use_legacy_sql=false", "--format=json", sql]
-    ).decode()
-    rows = json.loads(out)
-    assert len(rows) > 0, f"Execute-gate failed: {name} returned 0 rows!"
-    print(f"  ✅ [{idx:02d}/10] {name}: {len(rows)} row(s) -> {rows[0]}")
-PY
-echo "🎉 Lab setup and execute-gate complete!"
+python3 "${SCRIPT_DIR}/run_baseline.py" \
+  --eval-file /tmp/eval_set.jsonl \
+  --project "${PROJECT_ID}" \
+  --html-out "${SCRIPT_DIR}/../out/baseline_report.html"
+echo "Lab setup and execute-gate complete! Run 'make baseline-ui' for the HTML scorecard."
